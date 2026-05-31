@@ -29,6 +29,10 @@ func _ready() -> void:
 	# Initial empty state
 	timer_bar.custom_minimum_size = Vector2(0, 12)
 	timer_bar.color = Color(0.17, 0.11, 0.07, 1.0) # Espresso Brown default for timer bar
+	
+	# Make timer bar expand and scale-controlled
+	timer_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timer_bar.pivot_offset = Vector2.ZERO
 
 func setup_styles() -> void:
 	# Main container frame (Cream bg, Espresso brown outline, corner radius 18)
@@ -107,26 +111,12 @@ func update_active_index(active_index: int) -> void:
 		if i == active_index:
 			qte_units[i].activate()
 
-# Dynamically updates the width of the bottom timer ColorRect
+# Dynamically updates the width of the bottom timer ColorRect via scaling (reversely towards the right side)
 func update_timer(time_remaining: float) -> void:
 	time_left = clamp(time_remaining, 0.0, duration)
 	var fill_ratio = time_left / duration
-	
-	# Scale the ColorRect width based on remaining ratio.
-	# We read the parent panel size to determine total width.
-	# In Godot, PanelContainer size can be read via custom_minimum_size or size.
-	var container_width = size.x
-	if container_width <= 0:
-		container_width = custom_minimum_size.x
-	if container_width <= 0:
-		container_width = 600.0 # safety fallback
-		
-	timer_bar.custom_minimum_size.x = container_width * fill_ratio
-
-# Connect resizing to keep the timer bar perfectly synced with panel width
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
-		update_timer(time_left)
+	timer_bar.pivot_offset = Vector2(timer_bar.size.x, 0)
+	timer_bar.scale.x = fill_ratio
 
 # Play visual success effects (sage green flash, pulse scale)
 func play_success_fx() -> void:

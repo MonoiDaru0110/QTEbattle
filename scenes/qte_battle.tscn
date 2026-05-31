@@ -1,0 +1,206 @@
+[gd_scene load_steps=5 format=3 uid="uid://d4e0dqhbw27re"]
+
+[ext_resource type="Script" uid="uid://pi2rdtyk5yg8" path="res://scripts/qte_battle.gd" id="1_battle"]
+[ext_resource type="Script" uid="uid://bftew84gq4ywk" path="res://scripts/qte_heart.gd" id="2_heart"]
+[ext_resource type="PackedScene" uid="uid://dxg3pi4gjvxnr" path="res://scenes/qte_display.tscn" id="3_display"]
+[ext_resource type="Texture2D" uid="uid://b7chuosk10p4k" path="res://images/敵アイコン仮.png" id="4_enemy_img"]
+
+[node name="QTEBattle" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_battle")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.96, 0.949, 0.922, 1)
+
+[node name="BattleArea" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="TopSpacer" type="Control" parent="BattleArea"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+
+[node name="EnemyHUD" type="HBoxContainer" parent="BattleArea"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="EnemyHeart" type="Control" parent="BattleArea/EnemyHUD"]
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_heart")
+
+[node name="HPLabel" type="Label" parent="BattleArea/EnemyHUD"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.168627, 0.109804, 0.070588, 1)
+theme_override_font_sizes/font_size = 54
+text = "32150"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EnemyIcon" type="TextureRect" parent="BattleArea"]
+custom_minimum_size = Vector2(400, 400)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("4_enemy_img")
+stretch_mode = 5
+
+[node name="EffectSpacer" type="Control" parent="BattleArea"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BannerLabel" type="Label" parent="BattleArea"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.835, 0.545, 0.263, 1)
+theme_override_font_sizes/font_size = 48
+text = "BANNER NOTIFICATION"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="QTEDisplayContainer" type="CenterContainer" parent="BattleArea"]
+layout_mode = 2
+
+[node name="QTEDisplay" parent="BattleArea/QTEDisplayContainer" instance=ExtResource("3_display")]
+layout_mode = 2
+
+[node name="BottomSpacer" type="Control" parent="BattleArea"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PlayerHUD" type="HBoxContainer" parent="BattleArea"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="PlayerHeart" type="Control" parent="BattleArea/PlayerHUD"]
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_heart")
+heart_color = Color(0.24, 0.56, 0.31, 1)
+
+[node name="HPLabel" type="Label" parent="BattleArea/PlayerHUD"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.168627, 0.109804, 0.070588, 1)
+theme_override_font_sizes/font_size = 54
+text = "1250"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomBuffer" type="Control" parent="BattleArea"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+
+[node name="StatsPanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(340, 320)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 40.0
+offset_right = -40.0
+offset_bottom = 360.0
+grow_horizontal = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="StatsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBoxContainer" type="VBoxContainer" parent="StatsPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StageLabel" type="Label" parent="StatsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.168627, 0.109804, 0.070588, 1)
+theme_override_font_sizes/font_size = 28
+text = "STAGE 1"
+horizontal_alignment = 1
+
+[node name="DefeatLabel" type="Label" parent="StatsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.45, 0.33, 1)
+theme_override_font_sizes/font_size = 16
+text = "討伐数: 0"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="StatsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="StatsHeader" type="Label" parent="StatsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.168627, 0.109804, 0.070588, 1)
+theme_override_font_sizes/font_size = 18
+text = "QTE攻撃ステータス"
+horizontal_alignment = 1
+
+[node name="StatGrid" type="VBoxContainer" parent="StatsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GameOverPanel" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.17, 0.11, 0.07, 0.8)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="GameOverPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -120.0
+offset_right = 200.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 30
+alignment = 1
+
+[node name="GameOverLabel" type="Label" parent="GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.99, 0.92, 0.91, 1)
+theme_override_font_sizes/font_size = 64
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="GameOverPanel/VBoxContainer"]
+custom_minimum_size = Vector2(240, 60)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_hover_color = Color(0.835, 0.545, 0.263, 1)
+theme_override_colors/font_color = Color(0.17, 0.11, 0.07, 1)
+theme_override_font_sizes/font_size = 24
+text = "もう一度挑戦する"

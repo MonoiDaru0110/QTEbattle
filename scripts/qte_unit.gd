@@ -235,9 +235,9 @@ func _process(delta: float) -> void:
 			timing_progress -= delta / timing_duration
 			if label_1: label_1.queue_redraw()
 			
-			# Auto-fail if the circle shrinks all the way to center
+			# Auto-reset if the circle shrinks all the way to center (overall QTE fails only on timeout)
 			if timing_progress <= 0.0:
-				resolve(false)
+				timing_progress = 1.0
 
 func _input(event: InputEvent) -> void:
 	if status != Status.ACTIVE:
@@ -284,9 +284,12 @@ func handle_input_action(pressed_action: String) -> void:
 				if timing_progress >= timing_success_min and timing_progress <= timing_success_max:
 					resolve(true)
 				else:
-					resolve(false)
-			else:
-				resolve(false)
+					# Bad timing: reset shrinking progress so they can try again, no failure!
+					timing_progress = 1.0
+					# Quick visual feedback: scale bounce to indicate they tried but missed the window
+					var tween = create_tween()
+					tween.tween_property(self, "scale", Vector2(0.95, 0.95), 0.05)
+					tween.tween_property(self, "scale", Vector2(1.05, 1.05), 0.05)
 				
 		QTEType.MASH:
 			if pressed_action == target_buttons[0]:

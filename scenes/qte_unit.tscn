@@ -1,0 +1,31 @@
+[gd_scene load_steps=2 format=3 uid="uid://ceh3j1gq1r3p5"]
+
+[ext_resource type="Script" uid="uid://ldga8ttkl0hn" path="res://scripts/qte_unit.gd" id="1_qte_u"]
+
+[node name="QTEUnit" type="PanelContainer"]
+custom_minimum_size = Vector2(140, 200)
+offset_right = 140.0
+offset_bottom = 200.0
+pivot_offset = Vector2(70, 100)
+size_flags_horizontal = 4
+size_flags_vertical = 4
+script = ExtResource("1_qte_u")
+
+[node name="ButtonContainer" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="Label1" type="Label" parent="ButtonContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 42
+text = "A"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Label2" type="Label" parent="ButtonContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 42
+text = "B"
+horizontal_alignment = 1
+vertical_alignment = 1

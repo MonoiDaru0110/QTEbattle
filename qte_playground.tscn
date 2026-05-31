@@ -1,0 +1,80 @@
+[gd_scene load_steps=3 format=3 uid="uid://cvobvucgvu6cd"]
+
+[ext_resource type="Script" path="res://qte_playground.gd" id="1_qte_p"]
+[ext_resource type="PackedScene" uid="uid://cvasmeoidlfr2" path="res://qte_display.tscn" id="2_qte_d"]
+
+[node name="QTEPlayground" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_qte_p")
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 40
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.208, 0.145, 1)
+theme_override_font_sizes/font_size = 32
+text = "QTE BATTLE TEST BENCH"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Instructions" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.45, 0.33, 1)
+theme_override_font_sizes/font_size = 14
+text = "【キーボード操作】 
+ABXY  →  I, K, J, L (I:上、K:下、J:左、L:右) ｜ 十字キー  →  矢印キー (または W, A, S, D)
+L1, L2, R1, R2  →  Q, 1, E, 3
+
+【ゲームパッド操作】
+ABXY  →  右側4ボタン ｜ 十字キー  →  十字キー
+L1, L2, R1, R2  →  L1, L2, R1, R2ボタン"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "ここにステータスが表示されます"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="QTEDisplay" parent="MarginContainer/VBoxContainer" instance=ExtResource("2_qte_d")]
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="GenerateButton" type="Button" parent="MarginContainer/VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(250, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "QTEシーケンスを生成"
+
+[node name="DifficultyLabel" type="Label" parent="MarginContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.45, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "難易度: 未生成"

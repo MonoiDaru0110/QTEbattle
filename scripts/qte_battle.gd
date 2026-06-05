@@ -53,6 +53,12 @@ var time_left: float = 6.0
 @onready var game_over_panel: ColorRect = $GameOverPanel
 @onready var retry_button: Button = $GameOverPanel/VBoxContainer/RetryButton
 
+# Launcher containers (one per QTE type, placed on screen edges)
+@onready var launcher_single: QTELauncherContainer = $QTELauncherContainers/SingleQTELauncherContainer
+@onready var launcher_simultaneous: QTELauncherContainer = $QTELauncherContainers/SimultaneousQTELauncherContainer
+@onready var launcher_timing: QTELauncherContainer = $QTELauncherContainers/TimingQTELauncherContainer
+@onready var launcher_mash: QTELauncherContainer = $QTELauncherContainers/MashQTELauncherContainer2
+
 # Dynamic visual effects lists
 var active_slashes: Array = []
 var active_particles: Array = []
@@ -75,6 +81,9 @@ func _ready() -> void:
 	
 	banner_label.text = ""
 	game_over_panel.hide()
+	
+	# Setup launchers based on current stats
+	setup_launchers()
 	
 	# Wait a short moment and start first battle sequence
 	await get_tree().create_timer(1.0).timeout
@@ -176,6 +185,29 @@ func _init_inputs() -> void:
 				ev.axis = mapping["axis"]
 				ev.axis_value = 1.0
 				InputMap.action_add_event(action, ev)
+
+func setup_launchers() -> void:
+	# Map: QTE stat key -> (launcher container, qte_index for QTELauncher)
+	# qte_index: 0=Bowgun(single), 1=Dragon(simultaneous), 2=Cannon(timing), 3=Hand(mash)
+	var launcher_map = [
+		{ "container": launcher_single,       "qte_index": 0, "stat_key": "single" },
+		{ "container": launcher_simultaneous, "qte_index": 1, "stat_key": "simultaneous" },
+		{ "container": launcher_timing,       "qte_index": 2, "stat_key": "timing" },
+		{ "container": launcher_mash,         "qte_index": 3, "stat_key": "mash" },
+	]
+	
+	for entry in launcher_map:
+		var container: QTELauncherContainer = entry["container"]
+		var qte_index: int = entry["qte_index"]
+		var hits: int = stats[entry["stat_key"]]["hits"]
+		
+		# Clear existing launchers
+		for child in container.get_children():
+			child.queue_free()
+		
+		# Add one launcher per hit
+		for i in range(hits):
+			container.add_launcher(qte_index)
 
 func setup_styles() -> void:
 	# Styled panels using our warm cream and brownish palette
@@ -439,10 +471,17 @@ func generate_qte_sequence(length: int = 4) -> void:
 			unit.qte_resolved.disconnect(_on_unit_resolved)
 		unit.qte_resolved.connect(_on_unit_resolved.bind(k))
 		
+		if unit.qte_mashed.is_connected(_on_unit_mashed):
+			unit.qte_mashed.disconnect(_on_unit_mashed)
+		unit.qte_mashed.connect(_on_unit_mashed)
+		
 	# Start execution
 	is_active = true
 	active_qte_index = 0
 	qte_display.qte_units[0].activate()
+
+func _on_unit_mashed() -> void:
+	trigger_screenshake(2.0)
 
 func _on_unit_resolved(success: bool, index: int) -> void:
 	if not is_active or index != active_qte_index:

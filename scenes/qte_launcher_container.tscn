@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://cd0sbhtqbu5hu"]
+
+[ext_resource type="Script" uid="uid://53bmvx71pqjr" path="res://scripts/qte_launcher_container.gd" id="1_container"]
+
+[node name="QTELauncherContainer" type="Control"]
+custom_minimum_size = Vector2(700, 10)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_container")

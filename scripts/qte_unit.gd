@@ -2,6 +2,7 @@ class_name QTEUnit
 extends PanelContainer
 
 signal qte_resolved(success: bool)
+signal qte_mashed()
 
 enum QTEType { SINGLE, SIMULTANEOUS, TIMING, MASH }
 enum Status { PENDING, ACTIVE, SUCCESS, FAILED }
@@ -295,6 +296,7 @@ func handle_input_action(pressed_action: String) -> void:
 			if pressed_action == target_buttons[0]:
 				mash_current_count -= 1
 				update_mash_display()
+				qte_mashed.emit()
 				if mash_current_count <= 0:
 					resolve(true)
 			else:

@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://djfgi0f4fdow2" path="res://images/連打QTE射出元仮.png" id="5_wcvma"]
 
 [node name="QTELauncher" type="Control"]
-custom_minimum_size = Vector2(64, 64)
+custom_minimum_size = Vector2(128, 128)
 layout_mode = 3
 anchors_preset = 0
 offset_right = 64.0

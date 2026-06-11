@@ -24,6 +24,9 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.96, 0.949, 0.922, 1)
 
+[node name="EnemyLauncherContainer" parent="." instance=ExtResource("5_0qpmj")]
+layout_mode = 1
+
 [node name="BattleArea" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -205,34 +208,3 @@ theme_override_colors/font_hover_color = Color(0.835, 0.545, 0.263, 1)
 theme_override_colors/font_color = Color(0.17, 0.11, 0.07, 1)
 theme_override_font_sizes/font_size = 24
 text = "もう一度挑戦する"
-
-[node name="QTELauncherContainers" type="Control" parent="."]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
-
-[node name="SingleQTELauncherContainer" parent="QTELauncherContainers" instance=ExtResource("5_0qpmj")]
-offset_left = 50.0
-offset_top = 1000.0
-offset_right = 750.0
-offset_bottom = 1040.0
-
-[node name="TimingQTELauncherContainer" parent="QTELauncherContainers" instance=ExtResource("5_0qpmj")]
-offset_left = 1170.0
-offset_top = 1000.0
-offset_right = 1870.0
-offset_bottom = 1044.0
-
-[node name="SimultaneousQTELauncherContainer" parent="QTELauncherContainers" instance=ExtResource("5_0qpmj")]
-offset_left = 70.0
-offset_top = 300.0
-offset_right = 770.0
-offset_bottom = 340.0
-rotation = 1.5708
-
-[node name="MashQTELauncherContainer2" parent="QTELauncherContainers" instance=ExtResource("5_0qpmj")]
-offset_left = 1840.0
-offset_top = 1000.0
-offset_right = 2540.0
-offset_bottom = 1040.0
-rotation = -1.5708

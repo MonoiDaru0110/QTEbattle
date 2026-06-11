@@ -12,9 +12,14 @@ var qte_index: int = 0
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(64, 64)
+	pivot_offset = custom_minimum_size / 2.0
+	
 	if not texture_rect:
 		texture_rect = get_node_or_null("TextureRect")
 	set_qte_type(qte_index)
+
+
+
 
 func set_qte_type(index: int) -> void:
 	qte_index = index

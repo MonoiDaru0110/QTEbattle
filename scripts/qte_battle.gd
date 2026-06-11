@@ -33,6 +33,7 @@ var time_left: float = 6.0
 
 # Node references
 @onready var qte_display: QTEDisplay = $BattleArea/QTEDisplayContainer/QTEDisplay
+@onready var launcher_container: QTELauncherContainer = $EnemyLauncherContainer
 
 # Enemy HUD elements
 @onready var enemy_heart: Control = $BattleArea/EnemyHUD/EnemyHeart
@@ -53,11 +54,8 @@ var time_left: float = 6.0
 @onready var game_over_panel: ColorRect = $GameOverPanel
 @onready var retry_button: Button = $GameOverPanel/VBoxContainer/RetryButton
 
-# Launcher containers (one per QTE type, placed on screen edges)
-@onready var launcher_single: QTELauncherContainer = $QTELauncherContainers/SingleQTELauncherContainer
-@onready var launcher_simultaneous: QTELauncherContainer = $QTELauncherContainers/SimultaneousQTELauncherContainer
-@onready var launcher_timing: QTELauncherContainer = $QTELauncherContainers/TimingQTELauncherContainer
-@onready var launcher_mash: QTELauncherContainer = $QTELauncherContainers/MashQTELauncherContainer2
+
+var orbit_speed: float = 0.08 # rad/s (extremely slow and subtle)
 
 # Dynamic visual effects lists
 var active_slashes: Array = []
@@ -82,12 +80,44 @@ func _ready() -> void:
 	banner_label.text = ""
 	game_over_panel.hide()
 	
-	# Setup launchers based on current stats
+	# Wait one frame for the Control layout to compute exact sizes and positions,
+	# then position the launcher container statically at the center of the enemy icon.
+	await get_tree().process_frame
+	if launcher_container and enemy_icon:
+		var center = enemy_icon.global_position + enemy_icon.size / 2.0
+		launcher_container.position = get_global_transform().affine_inverse() * center
+
+	# Setup launchers dynamically around the enemy
 	setup_launchers()
 	
 	# Wait a short moment and start first battle sequence
 	await get_tree().create_timer(1.0).timeout
 	start_new_battle_sequence()
+
+func setup_launchers() -> void:
+	if not launcher_container:
+		return
+	# Clear existing launchers
+	for child in launcher_container.get_children():
+		child.queue_free()
+	
+	# Reset container rotation to zero
+	launcher_container.rotation = 0.0
+	
+	# Map: QTE stat key -> qte_index
+	var qte_types = [
+		{ "key": "single", "index": 0 },
+		{ "key": "simultaneous", "index": 1 },
+		{ "key": "timing", "index": 2 },
+		{ "key": "mash", "index": 3 }
+	]
+	
+	var radius = 340.0
+	for type in qte_types:
+		var hits: int = stats[type.key]["hits"]
+		for i in range(hits):
+			var random_angle = randf_range(0.0, TAU)
+			launcher_container.add_launcher(type.index, random_angle, radius)
 
 func setup_enemy_flash_shader() -> void:
 	var shader = Shader.new()
@@ -186,28 +216,6 @@ func _init_inputs() -> void:
 				ev.axis_value = 1.0
 				InputMap.action_add_event(action, ev)
 
-func setup_launchers() -> void:
-	# Map: QTE stat key -> (launcher container, qte_index for QTELauncher)
-	# qte_index: 0=Bowgun(single), 1=Dragon(simultaneous), 2=Cannon(timing), 3=Hand(mash)
-	var launcher_map = [
-		{ "container": launcher_single,       "qte_index": 0, "stat_key": "single" },
-		{ "container": launcher_simultaneous, "qte_index": 1, "stat_key": "simultaneous" },
-		{ "container": launcher_timing,       "qte_index": 2, "stat_key": "timing" },
-		{ "container": launcher_mash,         "qte_index": 3, "stat_key": "mash" },
-	]
-	
-	for entry in launcher_map:
-		var container: QTELauncherContainer = entry["container"]
-		var qte_index: int = entry["qte_index"]
-		var hits: int = stats[entry["stat_key"]]["hits"]
-		
-		# Clear existing launchers
-		for child in container.get_children():
-			child.queue_free()
-		
-		# Add one launcher per hit
-		for i in range(hits):
-			container.add_launcher(qte_index)
 
 func setup_styles() -> void:
 	# Styled panels using our warm cream and brownish palette
@@ -251,6 +259,11 @@ func update_stats_panel() -> void:
 		stat_grid.add_child(item)
 
 func _process(delta: float) -> void:
+	# Slowly orbit launchers by rotating the container statically (no position tracking at runtime)
+	if launcher_container:
+		launcher_container.rotation += orbit_speed * delta
+
+
 	# Update screenshake
 	if is_screenshaking:
 		shake_intensity = lerp(shake_intensity, 0.0, delta * 8.0)

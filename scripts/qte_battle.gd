@@ -1,5 +1,7 @@
 extends Control
 
+const PROJECTILE_SCENE = preload("res://scenes/qte_projectile.tscn")
+
 # Groups for QTE button selection
 const GROUP_ABXY = ["qte_a", "qte_b", "qte_x", "qte_y"]
 const GROUP_DIR = ["qte_up", "qte_down", "qte_left", "qte_right"]
@@ -24,6 +26,14 @@ var enemy_max_hp: int = 32150
 var enemy_hp: int = 32150
 var stage: int = 1
 
+# 敵タイプ（アップグレードプールの切り替えに使用）
+# 値: "mob" / "miniboss" / "boss"
+# 当該ステージの敵をセットするタイミングで設定すること（ステージ条件は将来実装）
+var enemy_type: String = "mob"
+
+# Upgrade tracking
+var current_upgrade_choices: Array = []
+
 # QTE execution tracking
 var active_qte_queue: Array = []
 var active_qte_index: int = -1
@@ -34,6 +44,7 @@ var time_left: float = 6.0
 # Node references
 @onready var qte_display: QTEDisplay = $BattleArea/QTEDisplayContainer/QTEDisplay
 @onready var launcher_container: QTELauncherContainer = $EnemyLauncherContainer
+@onready var projectiles_container: Control = $ProjectilesContainer
 
 # Enemy HUD elements
 @onready var enemy_heart: Control = $BattleArea/EnemyHUD/EnemyHeart
@@ -53,9 +64,16 @@ var time_left: float = 6.0
 @onready var banner_label: Label = $BattleArea/BannerLabel
 @onready var game_over_panel: ColorRect = $GameOverPanel
 @onready var retry_button: Button = $GameOverPanel/VBoxContainer/RetryButton
+@onready var to_title_button: Button = $GameOverPanel/VBoxContainer/ToTitleButton
+@onready var upgrade_panel: Control = $UpgradePanel
+@onready var upgrade_window: PanelContainer = $UpgradePanel/WindowPanel
+@onready var upgrade_options_container: HBoxContainer = $UpgradePanel/WindowPanel/MarginContainer/VBoxContainer/OptionsContainer
 
+# Upgrade card scene preload
+const UPGRADE_CARD_SCENE = preload("res://scenes/qte_upgrade_card.tscn")
 
-var orbit_speed: float = 0.08 # rad/s (extremely slow and subtle)
+# Currently shown upgrade cards
+var upgrade_cards: Array[UpgradeCard] = []
 
 # Dynamic visual effects lists
 var active_slashes: Array = []
@@ -67,9 +85,19 @@ func _ready() -> void:
 	_init_inputs()
 	setup_styles()
 	
-	# Connect buttons
+	# Connect game-over/title buttons
 	retry_button.pressed.connect(_on_retry_pressed)
+	to_title_button.pressed.connect(_on_to_title_pressed)
 	
+	# Apply QTEDisplay-style to outer window panel (black border, warm-cream background)
+	var window_style = StyleBoxFlat.new()
+	window_style.bg_color = Color(0.96, 0.949, 0.922, 1.0)
+	window_style.border_color = Color(0.05, 0.05, 0.05, 1.0)
+	window_style.set_border_width_all(4)
+	window_style.set_corner_radius_all(18)
+	upgrade_window.add_theme_stylebox_override("panel", window_style)
+
+
 	# Configure retro Final Fantasy white-flash shader material programmatically
 	setup_enemy_flash_shader()
 	
@@ -94,15 +122,12 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	start_new_battle_sequence()
 
+
 func setup_launchers() -> void:
 	if not launcher_container:
 		return
-	# Clear existing launchers
-	for child in launcher_container.get_children():
-		child.queue_free()
-	
-	# Reset container rotation to zero
-	launcher_container.rotation = 0.0
+	# Clear existing launchers and orbit layers
+	launcher_container.clear_launchers()
 	
 	# Map: QTE stat key -> qte_index
 	var qte_types = [
@@ -112,12 +137,10 @@ func setup_launchers() -> void:
 		{ "key": "mash", "index": 3 }
 	]
 	
-	var radius = 340.0
 	for type in qte_types:
 		var hits: int = stats[type.key]["hits"]
 		for i in range(hits):
-			var random_angle = randf_range(0.0, TAU)
-			launcher_container.add_launcher(type.index, random_angle, radius)
+			launcher_container.add_launcher_to_orbits(type.index)
 
 func setup_enemy_flash_shader() -> void:
 	var shader = Shader.new()
@@ -259,10 +282,6 @@ func update_stats_panel() -> void:
 		stat_grid.add_child(item)
 
 func _process(delta: float) -> void:
-	# Slowly orbit launchers by rotating the container statically (no position tracking at runtime)
-	if launcher_container:
-		launcher_container.rotation += orbit_speed * delta
-
 
 	# Update screenshake
 	if is_screenshaking:
@@ -495,6 +514,17 @@ func generate_qte_sequence(length: int = 4) -> void:
 
 func _on_unit_mashed() -> void:
 	trigger_screenshake(2.0)
+	
+	# 連打（MASH: QTE index 3）に対応するすべての公転中ランチャーを取得して一斉射出
+	var launchers = launcher_container.get_launchers_by_type(3)
+	var target_pos = enemy_icon.global_position + enemy_icon.custom_minimum_size / 2.0
+	var dmg_per_hit = stats["mash"]["atk"]
+	
+	for launcher in launchers:
+		if is_instance_valid(launcher):
+			var from_pos = launcher.global_position + launcher.custom_minimum_size / 2.0
+			_spawn_and_launch_projectile(3, from_pos, target_pos, dmg_per_hit)
+
 
 func _on_unit_resolved(success: bool, index: int) -> void:
 	if not is_active or index != active_qte_index:
@@ -527,47 +557,98 @@ func perform_player_attack(stat_key: String) -> void:
 	var dmg_per_hit = stat_data.atk
 	var hits_count = stat_data.hits
 	
-	# Animate visual hits at the center of the enemy icon!
-	var icon_center = enemy_icon.global_position + enemy_icon.custom_minimum_size / 2.0
+	var qte_index = -1
+	match stat_key:
+		"single": qte_index = 0
+		"simultaneous": qte_index = 1
+		"timing": qte_index = 2
+		"mash": qte_index = 3
+		"finish": qte_index = -1
+		
+	if qte_index == -1:
+		# QTEフィニッシュはランチャーが無いため、従来どおり直接ダメージを適用
+		_apply_direct_attack(dmg_per_hit, hits_count)
+		return
+		
+	# 連打（MASH）QTEが完了（成功）した瞬間は、連打中の入力（Mashed）で既に弾が出ているため、
+	# 二重ダメージを避けるためにここでの発射は行いません。
+	if stat_key == "mash":
+		return
+		
+	# 公転中の指定タイプのランチャーをすべて取得
+	var launchers = launcher_container.get_launchers_by_type(qte_index)
+	var target_pos = enemy_icon.global_position + enemy_icon.custom_minimum_size / 2.0
 	
-	# Multi-hit queue simulation
+	# 各ランチャーから1発ずつ、一斉に発射
+	for launcher in launchers:
+		if is_instance_valid(launcher):
+			var from_pos = launcher.global_position + launcher.custom_minimum_size / 2.0
+			_spawn_and_launch_projectile(qte_index, from_pos, target_pos, dmg_per_hit)
+
+func _spawn_and_launch_projectile(type_index: int, from: Vector2, to: Vector2, damage: int) -> void:
+	var proj = PROJECTILE_SCENE.instantiate()
+	projectiles_container.add_child(proj)
+	proj.set_projectile_type(type_index)
+	
+	# グローバル座標を設定
+	proj.global_position = from
+	
+	# Calculate travel duration based on constant speed with slight randomness
+	var distance = from.distance_to(to)
+	var speed = 600.0
+	var duration = (distance / speed) * randf_range(0.9, 1.1)
+	
+	# 発射
+	proj.launch(from, to, duration)
+	
+	# 到着（衝突）時にダメージを適用
+	proj.hit_target.connect(func():
+		_apply_damage_impact(damage, to, false)
+	)
+
+func _apply_damage_impact(dmg: int, hit_pos: Vector2, is_finish: bool) -> void:
+	if enemy_hp <= 0:
+		return
+		
+	enemy_hp = max(0, enemy_hp - dmg)
+	update_hud()
+	
+	# 被弾ビジュアルエフェクト
+	spawn_damage_number(dmg, hit_pos, is_finish)
+	# spawn_particles(hit_pos, Color(0.78, 0.20, 0.16, 1.0), 8) # 赤い火花
+	# trigger_hit_slash(hit_pos, 1)
+	trigger_screenshake(6.0 if is_finish else 2.5)
+	
+	# レトロな Final Fantasy スタイル被弾フラッシュ
+	if enemy_icon.material:
+		var flash_tween = create_tween()
+		flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 0.0, 1.0, 0.04)
+		flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 1.0, 0.0, 0.04)
+		flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 0.0, 1.0, 0.04)
+		flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 1.0, 0.0, 0.08)
+		
+	# 敵アイコンのスケールパンチ
+	var icon_tween = create_tween()
+	icon_tween.tween_property(enemy_icon, "scale", Vector2(0.9, 0.9), 0.04)
+	icon_tween.tween_property(enemy_icon, "scale", Vector2(1.0, 1.0), 0.04)
+	
+	# 敵ライフハートのバウンス
+	var heart_tween = create_tween()
+	heart_tween.tween_property(enemy_heart, "scale", Vector2(0.9, 0.9), 0.04)
+	heart_tween.tween_property(enemy_heart, "scale", Vector2(1.0, 1.0), 0.04)
+	
+	# 撃破判定
+	if enemy_hp <= 0:
+		handle_enemy_defeat()
+
+func _apply_direct_attack(dmg_per_hit: int, hits_count: int) -> void:
+	var icon_center = enemy_icon.global_position + enemy_icon.custom_minimum_size / 2.0
 	for h in range(hits_count):
-		# Rapid successive hitting delay
 		await get_tree().create_timer(h * 0.08).timeout
 		if enemy_hp <= 0:
 			break
-			
-		enemy_hp = max(0, enemy_hp - dmg_per_hit)
-		update_hud()
-		
-		# Visual hits centered on the enemy icon
-		spawn_damage_number(dmg_per_hit, icon_center, stat_key == "finish")
-		spawn_particles(icon_center, Color(0.78, 0.20, 0.16, 1.0), 8) # Red splash sparks
-		trigger_hit_slash(icon_center, 1)
-		trigger_screenshake(6.0 if stat_key == "finish" else 2.5)
-		
-		# Retro Final Fantasy style rapid white flashing on hit
-		if enemy_icon.material:
-			var flash_tween = create_tween()
-			flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 0.0, 1.0, 0.04)
-			flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 1.0, 0.0, 0.04)
-			flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 0.0, 1.0, 0.04)
-			flash_tween.tween_method(func(val: float): enemy_icon.material.set_shader_parameter("flash_amount", val), 1.0, 0.0, 0.08)
-		
-		# Quick punchy scale animation on enemy icon
-		var icon_tween = create_tween()
-		icon_tween.tween_property(enemy_icon, "scale", Vector2(0.9, 0.9), 0.04)
-		icon_tween.tween_property(enemy_icon, "scale", Vector2(1.0, 1.0), 0.04)
-		
-		# Minor bounce on enemy heart as well
-		var heart_tween = create_tween()
-		heart_tween.tween_property(enemy_heart, "scale", Vector2(0.9, 0.9), 0.04)
-		heart_tween.tween_property(enemy_heart, "scale", Vector2(1.0, 1.0), 0.04)
-		
-		# If defeated midway
-		if enemy_hp <= 0:
-			handle_enemy_defeat()
-			break
+		_apply_damage_impact(dmg_per_hit, icon_center, true)
+
 
 func success_sequence() -> void:
 	is_active = false
@@ -579,7 +660,7 @@ func success_sequence() -> void:
 		perform_player_attack("finish")
 		
 	# Wait for final damage animations to roll, then check next loop
-	await get_tree().create_timer(1.2).timeout
+	await get_tree().create_timer(0.4).timeout
 	if enemy_hp > 0:
 		start_new_battle_sequence()
 
@@ -596,15 +677,15 @@ func fail_sequence(reason: String) -> void:
 	var e_center = enemy_heart.global_position + enemy_heart.size / 2.0
 	var p_center = player_heart.global_position + player_heart.size / 2.0
 	
-	var bullet_slash = {
-		"start": e_center,
-		"end": p_center,
-		"progress": 0.0,
-		"color": Color(0.72, 0.333, 0.278, 1.0),
-		"width": 8.0
-	}
-	active_slashes.append(bullet_slash)
-	queue_redraw()
+	# var bullet_slash = {
+	# 	"start": e_center,
+	# 	"end": p_center,
+	# 	"progress": 0.0,
+	# 	"color": Color(0.72, 0.333, 0.278, 1.0),
+	# 	"width": 8.0
+	# }
+	# active_slashes.append(bullet_slash)
+	# queue_redraw()
 	
 	# Wait for trace impact
 	await get_tree().create_timer(0.2).timeout
@@ -656,27 +737,9 @@ func handle_enemy_defeat() -> void:
 	
 	await get_tree().create_timer(1.5).timeout
 	
-	# Advance stage and scale enemy maximum HP
-	stage += 1
-	enemy_max_hp = int(32150 * pow(1.25, stage - 1))
-	enemy_hp = enemy_max_hp
-	
-	# Partial recovery for player
-	player_hp = min(player_max_hp, player_hp + 400)
-	
-	# Reset visual nodes
-	enemy_heart.scale = Vector2.ONE
-	enemy_heart.rotation = 0.0
-	enemy_icon.scale = Vector2.ONE
-	enemy_icon.rotation = 0.0
-	enemy_icon.material.set_shader_parameter("flash_amount", 0.0)
-	
-	# Refresh HUDS
-	update_hud()
-	update_stats_panel()
-	
-	# Start next wave
-	start_new_battle_sequence()
+	# Pick 3 random upgrades and show the panel
+	_pick_upgrade_choices()
+	upgrade_panel.show()
 
 func handle_game_over() -> void:
 	is_active = false
@@ -707,4 +770,103 @@ func _on_retry_pressed() -> void:
 	update_stats_panel()
 	
 	# Restart battle sequence
+	start_new_battle_sequence()
+
+func _on_to_title_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/qte_title.tscn")
+
+func _pick_upgrade_choices() -> void:
+	# 古いカードをすべて破棄
+	for card in upgrade_cards:
+		if is_instance_valid(card):
+			card.queue_free()
+	upgrade_cards.clear()
+	
+	# 現在のコンテキストを構築（Callableに渡す情報）
+	var ctx = {
+		"stage":         stage,
+		"stats":         stats,
+		"player_hp":     player_hp,
+		"player_max_hp": player_max_hp,
+		"enemy_type":    enemy_type
+	}
+	
+	# 敵タイプに応じたプールをシャッフルして3つ選出
+	var pool: Array = UpgradeDatabase.get_pool(enemy_type)
+	pool.shuffle()
+	current_upgrade_choices = pool.slice(0, 3)
+	
+	# カードを動的生成して OptionsContainer に追加
+	for i in range(3):
+		var choice = current_upgrade_choices[i]
+		var card: UpgradeCard = UPGRADE_CARD_SCENE.instantiate()
+		upgrade_options_container.add_child(card)
+		upgrade_cards.append(card)
+		
+		var icon_tex: Texture2D = null
+		if choice["icon"] != "":
+			icon_tex = load(choice["icon"])
+		
+		# desc Callableを展開して表示テキストを取得
+		var display_desc: String = choice["desc"].call(ctx)
+		card.setup_card(choice["name"], display_desc, icon_tex)
+		card.card_pressed.connect(_on_upgrade_selected.bind(i))
+
+func _on_upgrade_selected(choice_index: int) -> void:
+	if choice_index >= current_upgrade_choices.size():
+		return
+	var choice = current_upgrade_choices[choice_index]
+	print("強化項目: " + choice["id"] + " が選択されました。")
+	upgrade_panel.hide()
+	
+	# 効果量を value Callable から取得
+	var ctx = {
+		"stage":         stage,
+		"stats":         stats,
+		"player_hp":     player_hp,
+		"player_max_hp": player_max_hp,
+		"enemy_type":    enemy_type
+	}
+	var amount: int = choice["value"].call(ctx)
+	
+	# 効果を適用
+	match choice["type"]:
+		"atk":
+			stats[choice["key"]]["atk"] += amount
+		"atk_all":
+			for key in ["single", "simultaneous", "timing", "mash", "finish"]:
+				stats[key]["atk"] += amount
+		"hits":
+			stats[choice["key"]]["hits"] += amount
+			if choice["key"] != "finish":
+				setup_launchers()
+		"hits_all":
+			for key in ["single", "simultaneous", "timing", "mash"]:
+				stats[key]["hits"] += amount
+			setup_launchers()
+		"heal":
+			player_hp = min(player_max_hp, player_hp + amount)
+		"max_hp":
+			player_max_hp += amount
+			player_hp = min(player_max_hp, player_hp + amount)
+		"full_heal":
+			player_hp = player_max_hp
+	
+	# Advance stage and scale enemy maximum HP
+	stage += 1
+	enemy_max_hp = int(32150 * pow(1.25, stage - 1))
+	enemy_hp = enemy_max_hp
+	
+	# Reset visual nodes
+	enemy_heart.scale = Vector2.ONE
+	enemy_heart.rotation = 0.0
+	enemy_icon.scale = Vector2.ONE
+	enemy_icon.rotation = 0.0
+	enemy_icon.material.set_shader_parameter("flash_amount", 0.0)
+	
+	# Refresh HUDs
+	update_hud()
+	update_stats_panel()
+	
+	# Start next wave
 	start_new_battle_sequence()

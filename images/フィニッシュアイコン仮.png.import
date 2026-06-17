@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cloc165f4emhf"
-path="res://.godot/imported/単押しQTE射出物仮.png-afa34be5f7d721275b7d26031587a20f.ctex"
+uid="uid://cdxbdja73oih7"
+path="res://.godot/imported/フィニッシュアイコン仮.png-fda26228722d23a686e7478f1ea6287c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://scenes/単押しQTE射出物仮.png"
-dest_files=["res://.godot/imported/単押しQTE射出物仮.png-afa34be5f7d721275b7d26031587a20f.ctex"]
+source_file="res://images/フィニッシュアイコン仮.png"
+dest_files=["res://.godot/imported/フィニッシュアイコン仮.png-fda26228722d23a686e7478f1ea6287c.ctex"]
 
 [params]
 

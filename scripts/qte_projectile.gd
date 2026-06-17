@@ -1,5 +1,5 @@
 class_name QTEProjectile
-extends Control
+extends Sprite2D
 
 signal hit_target()
 
@@ -17,13 +17,7 @@ var progress: float = 0.0:
 var start_pos: Vector2 = Vector2.ZERO
 var target_pos: Vector2 = Vector2.ZERO
 
-@onready var texture_rect: TextureRect = $TextureRect
-
 func _ready() -> void:
-	custom_minimum_size = Vector2(32, 32)
-	pivot_offset = Vector2(16, 16)
-	if not texture_rect:
-		texture_rect = get_node_or_null("TextureRect")
 	set_projectile_type(qte_index)
 
 func set_projectile_type(index: int) -> void:
@@ -32,17 +26,8 @@ func set_projectile_type(index: int) -> void:
 	if not is_inside_tree():
 		await ready
 		
-	if not texture_rect:
-		texture_rect = get_node_or_null("TextureRect")
-		
 	var tex = get_texture_for_index(index)
-	if texture_rect:
-		if tex:
-			texture_rect.texture = tex
-			texture_rect.show()
-		else:
-			texture_rect.texture = null
-			texture_rect.hide()
+	texture = tex
 	queue_redraw()
 
 func get_texture_for_index(index: int) -> Texture2D:
@@ -59,11 +44,8 @@ func launch(from: Vector2, to: Vector2, duration: float = 0.8) -> void:
 	progress = 0.0
 	position = start_pos
 	
-	# Initial angle setting (mostly for arrows to face forward)
-	if qte_index == 0: # Arrow
-		rotation = (target_pos - start_pos).angle()
-	else:
-		rotation = 0.0
+	# Initial angle setting (align texture's top direction to target)
+	rotation = (target_pos - start_pos).angle() + PI / 2.0
 	
 	var tween = create_tween()
 	tween.tween_property(self, "progress", 1.0, duration).set_trans(Tween.TRANS_LINEAR)
@@ -71,24 +53,12 @@ func launch(from: Vector2, to: Vector2, duration: float = 0.8) -> void:
 
 func _process(delta: float) -> void:
 	# Spin shuriken during flight
-	if qte_index == 3: # Shuriken
-		rotation += delta * 15.0
+	# if qte_index == 3: # Shuriken
+	# 	rotation += delta * 15.0
+	pass
 
 func _update_trajectory() -> void:
-	var base_pos = start_pos.lerp(target_pos, progress)
-	
-	match qte_index:
-		1: # Fireball (sine wave wiggle perpendicular to flight direction)
-			var dir = (target_pos - start_pos).normalized()
-			var normal = Vector2(-dir.y, dir.x)
-			var wave = sin(progress * PI * 3.0) * 20.0 # 3 wave periods, 20px amplitude
-			base_pos += normal * wave
-		2: # Bomb (parabolic arc)
-			var peak_height = 120.0
-			var arc = 4.0 * peak_height * progress * (1.0 - progress)
-			base_pos.y -= arc
-			
-	position = base_pos
+	position = start_pos.lerp(target_pos, progress)
 
 func _on_tween_completed() -> void:
 	hit_target.emit()
@@ -96,27 +66,24 @@ func _on_tween_completed() -> void:
 
 func _draw() -> void:
 	# Render vector preview shapes if texture is null
-	if not texture_rect or not texture_rect.texture:
-		var size_half = size / 2.0
+	if not texture:
 		match qte_index:
-			0: # Arrow (drawn facing right horizontally in local space)
+			0: # Arrow (drawn facing right horizontally in local space, centered at 0,0)
 				var points = PackedVector2Array([
-					Vector2(size.x, size_half.y),
-					Vector2(0, size_half.y * 0.4),
-					Vector2(size.x * 0.2, size_half.y),
-					Vector2(0, size.y - size_half.y * 0.4)
+					Vector2(32, 0),
+					Vector2(-32, -16),
+					Vector2(-16, 0),
+					Vector2(-32, 16)
 				])
 				draw_colored_polygon(points, Color(0.2, 0.4, 0.8))
 			1: # Fireball
-				draw_circle(size_half, size_half.x, Color(0.9, 0.4, 0.1, 0.4))
-				draw_circle(size_half, size_half.x * 0.6, Color(0.8, 0.2, 0.2))
+				draw_circle(Vector2.ZERO, 32.0, Color(0.9, 0.4, 0.1, 0.4))
+				draw_circle(Vector2.ZERO, 19.2, Color(0.8, 0.2, 0.2))
 			2: # Bomb
-				draw_circle(size_half, size_half.x * 0.8, Color(0.8, 0.8, 0.2))
-				draw_line(size_half + Vector2(4, -4), size_half + Vector2(12, -12), Color(0.4, 0.2, 0.1), 3.0)
-				draw_circle(size_half + Vector2(12, -12), 3.0, Color(0.9, 0.5, 0.1))
+				draw_circle(Vector2.ZERO, 25.6, Color(0.8, 0.8, 0.2))
+				draw_line(Vector2(4, -4), Vector2(16, -16), Color(0.4, 0.2, 0.1), 3.0)
+				draw_circle(Vector2(16, -16), 3.0, Color(0.9, 0.5, 0.1))
 			3: # Shuriken
-				var w = size.x
-				var h = size.y
-				draw_line(Vector2(0, size_half.y), Vector2(w, size_half.y), Color(0.2, 0.8, 0.2), 6.0)
-				draw_line(Vector2(size_half.x, 0), Vector2(size_half.x, h), Color(0.2, 0.8, 0.2), 6.0)
-				draw_circle(size_half, 4.0, Color(0.17, 0.11, 0.07))
+				draw_line(Vector2(-32, 0), Vector2(32, 0), Color(0.2, 0.8, 0.2), 6.0)
+				draw_line(Vector2(0, -32), Vector2(0, 32), Color(0.2, 0.8, 0.2), 6.0)
+				draw_circle(Vector2.ZERO, 4.0, Color(0.17, 0.11, 0.07))
